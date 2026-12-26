@@ -292,8 +292,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ?.toString();
                               final coverUrl = profileData['coverUrl']
                                   ?.toString();
-                              final contributions =
-                                  profileData['contributions'] as int? ?? 0;
                               final isLocked = profileData['isLocked'] == true;
 
                               await UserService.instance.restoreFullProfile(
@@ -310,7 +308,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 position: position,
                                 avatarUrl: avatarUrl,
                                 coverUrl: coverUrl,
-                                contributions: contributions,
                                 isLocked: isLocked,
                               );
 

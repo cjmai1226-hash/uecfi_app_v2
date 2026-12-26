@@ -273,7 +273,6 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         authorNickname: cleanAuthor,
         avatarUrl: profile.avatarUrl,
       );
-      await FirestoreService().incrementUserContributions(profile.email);
     } catch (e) {
       debugPrint('Error submitting post to Firestore: $e');
     }

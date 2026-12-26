@@ -95,7 +95,6 @@ class _SuggestCenterEditSheetState extends State<SuggestCenterEditSheet> {
         payload: payload,
         submittedByEmail: submittedBy,
       );
-      await FirestoreService().incrementUserContributions(submittedBy);
     } catch (e) {
       debugPrint('Error submitting center update to Firestore: $e');
     }

@@ -30,7 +30,6 @@ class UserService extends ValueNotifier<UserProfile> {
       coverPath: prefs.getString('coverPath') ?? '',
       avatarUrl: prefs.getString('avatarUrl') ?? '',
       coverUrl: prefs.getString('coverUrl') ?? '',
-      contributions: prefs.getInt('contributions') ?? 0,
       isLocked: prefs.getBool('isLocked') ?? false,
     );
   }
@@ -77,7 +76,6 @@ class UserService extends ValueNotifier<UserProfile> {
       coverPath: value.coverPath,
       avatarUrl: value.avatarUrl,
       coverUrl: value.coverUrl,
-      contributions: value.contributions,
       isLocked: value.isLocked,
     );
   }
@@ -139,7 +137,6 @@ class UserService extends ValueNotifier<UserProfile> {
     required String position,
     String? avatarUrl,
     String? coverUrl,
-    int contributions = 0,
     bool isLocked = false,
   }) async {
     final prefs = await SharedPreferences.getInstance();
@@ -156,7 +153,6 @@ class UserService extends ValueNotifier<UserProfile> {
     await prefs.setString('position', position);
     if (avatarUrl != null) await prefs.setString('avatarUrl', avatarUrl);
     if (coverUrl != null) await prefs.setString('coverUrl', coverUrl);
-    await prefs.setInt('contributions', contributions);
     await prefs.setBool('isLocked', isLocked);
 
     value = UserProfile(
@@ -175,7 +171,6 @@ class UserService extends ValueNotifier<UserProfile> {
       coverPath: '',
       avatarUrl: avatarUrl ?? '',
       coverUrl: coverUrl ?? '',
-      contributions: contributions,
       isLocked: isLocked,
     );
   }

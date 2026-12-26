@@ -1,13 +1,9 @@
-import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
-import 'user_service.dart';
-import 'notifications_settings_service.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -90,17 +86,6 @@ class NotificationService {
             'sunday_worship_reminder',
             'Sunday Worship Reminder (8:00 AM)',
             description: 'Weekly reminder on Sundays to worship and serve',
-            importance: Importance.max,
-            playSound: true,
-            enableVibration: true,
-          ),
-        );
-        await androidImplementation.createNotificationChannel(
-          const AndroidNotificationChannel(
-            'community_posts_channel',
-            'Community Posts',
-            description:
-                'Notifications for new posts shared in the community feed',
             importance: Importance.max,
             playSound: true,
             enableVibration: true,
@@ -374,102 +359,5 @@ class NotificationService {
       ),
     );
     debugPrint("🔔 Triggered instant morning test notification");
-  }
-
-  StreamSubscription? _postsSubscription;
-  DateTime _listeningStartTime = DateTime.now();
-
-  void startListeningToNewCommunityPosts() {
-    _postsSubscription?.cancel();
-    _listeningStartTime = DateTime.now();
-
-    _postsSubscription = FirebaseFirestore.instance
-        .collection('community_posts')
-        .where('timestamp', isGreaterThan: _listeningStartTime)
-        .snapshots()
-        .listen(
-      (snapshot) {
-        for (final change in snapshot.docChanges) {
-          if (change.type == DocumentChangeType.added) {
-            final data = change.doc.data();
-            if (data == null) continue;
-
-            final authorEmail = (data['authorEmail'] as String?)?.trim() ?? '';
-            final currentUserEmail = UserService.instance.value.email.trim();
-
-            // Do not notify if the current user authored this post
-            if (currentUserEmail.isNotEmpty &&
-                authorEmail.isNotEmpty &&
-                authorEmail.toLowerCase() == currentUserEmail.toLowerCase()) {
-              continue;
-            }
-
-            final authorName = (data['author'] as String?)?.trim() ?? 'A member';
-            final content = (data['content'] as String?)?.trim() ?? '';
-
-            showNewPostNotification(
-              author: authorName,
-              content: content,
-              postId: change.doc.id,
-            );
-          }
-        }
-      },
-      onError: (e) {
-        debugPrint("Error listening to new community posts: $e");
-      },
-    );
-    debugPrint("🔔 Started listening to new community posts for notifications");
-  }
-
-  void stopListeningToNewCommunityPosts() {
-    _postsSubscription?.cancel();
-    _postsSubscription = null;
-    debugPrint("🔔 Stopped listening to new community posts");
-  }
-
-  Future<void> showNewPostNotification({
-    required String author,
-    required String content,
-    String? postId,
-  }) async {
-    if (!_isInitialized) return;
-    if (!NotificationsSettingsService.instance.value) return;
-
-    await requestPermissions();
-
-    final cleanSnippet = content.trim().replaceAll('\n', ' ');
-    final displayBody = cleanSnippet.length > 80
-        ? '${cleanSnippet.substring(0, 80)}...'
-        : cleanSnippet;
-
-    final int notificationId =
-        DateTime.now().millisecondsSinceEpoch % 100000 + 100;
-
-    try {
-      await _flutterLocalNotificationsPlugin.show(
-        id: notificationId,
-        title: '$author shared a new post',
-        body: displayBody.isNotEmpty
-            ? displayBody
-            : 'Tap to view the new community post.',
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'community_posts_channel',
-            'Community Posts',
-            channelDescription:
-                'Notifications for new posts shared in the community feed',
-            importance: Importance.max,
-            priority: Priority.high,
-            largeIcon: DrawableResourceAndroidBitmap('brand_mark'),
-            color: Color(0xFF0B57D0),
-          ),
-          iOS: DarwinNotificationDetails(),
-        ),
-      );
-      debugPrint("🔔 Triggered new post notification for post by $author");
-    } catch (e) {
-      debugPrint("❌ Failed to show new post notification: $e");
-    }
   }
 }

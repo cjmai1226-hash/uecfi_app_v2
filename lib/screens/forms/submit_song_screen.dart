@@ -63,7 +63,6 @@ class _SubmitSongScreenState extends State<SubmitSongScreen> {
         chords: '',
         submittedByEmail: submittedBy,
       );
-      await FirestoreService().incrementUserContributions(submittedBy);
     } catch (e) {
       debugPrint('Error submitting song to Firestore: $e');
     }

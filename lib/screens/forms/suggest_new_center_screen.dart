@@ -65,7 +65,6 @@ class _SuggestNewCenterScreenState extends State<SuggestNewCenterScreen> {
         payload: payload,
         submittedByEmail: submittedBy,
       );
-      await FirestoreService().incrementUserContributions(submittedBy);
     } catch (e) {
       debugPrint('Error submitting new center suggestion: $e');
     }

@@ -14,7 +14,6 @@ class UserProfile {
   final String coverPath;
   final String avatarUrl;
   final String coverUrl;
-  final int contributions;
   final bool isLocked;
 
   const UserProfile({
@@ -33,7 +32,6 @@ class UserProfile {
     this.coverPath = '',
     this.avatarUrl = '',
     this.coverUrl = '',
-    this.contributions = 0,
     this.isLocked = false,
   });
 
@@ -78,7 +76,6 @@ class UserProfile {
     String? coverPath,
     String? avatarUrl,
     String? coverUrl,
-    int? contributions,
     bool? isLocked,
   }) {
     return UserProfile(
@@ -97,7 +94,6 @@ class UserProfile {
       coverPath: coverPath ?? this.coverPath,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       coverUrl: coverUrl ?? this.coverUrl,
-      contributions: contributions ?? this.contributions,
       isLocked: isLocked ?? this.isLocked,
     );
   }

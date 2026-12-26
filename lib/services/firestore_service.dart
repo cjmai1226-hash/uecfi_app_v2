@@ -1,7 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'user_service.dart';
 
 class FirestoreService {
   static final FirestoreService _instance = FirestoreService._internal();
@@ -161,41 +159,6 @@ class FirestoreService {
     return null;
   }
 
-  // 4e. Increment User Contributions
-  Future<void> incrementUserContributions(String email) async {
-    if (email.isEmpty) return;
-    try {
-      final items = await getUserContributions(email);
-      final validContributionsCount = items
-          .where((item) => item['status'] != 'reported')
-          .length;
-      await syncUserContributionsCount(email, validContributionsCount);
-    } catch (e) {
-      debugPrint('Error incrementing user contributions: $e');
-    }
-  }
-
-  // 4f. Sync User Contributions Count (Self-healing backfill)
-  Future<void> syncUserContributionsCount(String email, int count) async {
-    if (email.isEmpty) return;
-    try {
-      final userRef = _firestore.collection('users').doc(email);
-      await userRef.update({'contributions': count});
-
-      // Synchronize locally if it is the current user
-      final currentProfile = UserService.instance.value;
-      if (currentProfile.email.toLowerCase() == email.toLowerCase()) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setInt('contributions', count);
-        UserService.instance.value = currentProfile.copyWith(
-          contributions: count,
-        );
-      }
-    } catch (e) {
-      debugPrint('Error syncing user contributions count: $e');
-    }
-  }
-
   // 5. Get Community Posts Stream
   Stream<QuerySnapshot> getCommunityPostsStream() {
     final threshold = DateTime.now().subtract(const Duration(days: 5));
@@ -282,28 +245,12 @@ class FirestoreService {
   }) async {
     final postRef = _firestore.collection('community_posts').doc(postId);
 
-    // Get authorEmail first to deduct points
-    String authorEmail = '';
-    try {
-      final snap = await postRef.get();
-      if (snap.exists) {
-        authorEmail = snap.data()?['authorEmail'] ?? '';
-      }
-    } catch (e) {
-      debugPrint('Error getting post author email: $e');
-    }
-
     await postRef.set({
       'isReported': true,
       'reportReason': reason,
       'reportedBy': reportedBy,
       'reportedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
-
-    // Recount/sync points for the author to deduct the point
-    if (authorEmail.isNotEmpty) {
-      await incrementUserContributions(authorEmail);
-    }
   }
 
   // 10. Delete Comment
@@ -349,138 +296,12 @@ class FirestoreService {
         .snapshots();
   }
 
-  // 12. Get User Contributions
-  Future<List<Map<String, dynamic>>> getUserContributions(String email) async {
-    if (email.isEmpty) return [];
-
-    try {
-      final List<Map<String, dynamic>> items = [];
-      final currentYear = DateTime.now().year;
-
-      // A. Fetch Posts
-      final postSnap = await _firestore
-          .collection('community_posts')
-          .where('authorEmail', isEqualTo: email)
-          .get();
-
-      for (var doc in postSnap.docs) {
-        final data = doc.data();
-        final timestamp = data['timestamp'] as Timestamp?;
-        final date = timestamp?.toDate() ?? DateTime.now();
-        if (date.year != currentYear) continue; // Only current year
-
-        items.add({
-          'id': doc.id,
-          'type': 'Post',
-          'title': data['content'] ?? '',
-          'content': data['content'] ?? '',
-          'bgGradient': data['bgGradient'] as String?,
-          'subtitle': 'Published in Community Feed',
-          'timestamp': date,
-          'status': data['isReported'] == true ? 'reported' : 'active',
-        });
-      }
-
-      // B. Fetch Song Submissions
-      final songSnap = await _firestore
-          .collection('song_submissions')
-          .where('submittedBy', isEqualTo: email)
-          .get();
-
-      for (var doc in songSnap.docs) {
-        final data = doc.data();
-        final timestamp = data['timestamp'] as Timestamp?;
-        final date = timestamp?.toDate() ?? DateTime.now();
-        if (date.year != currentYear) continue; // Only current year
-
-        items.add({
-          'id': doc.id,
-          'type': 'Song Suggestion',
-          'title': data['title'] ?? 'Untitled Song',
-          'author': data['author'] ?? 'Unknown',
-          'category': data['category'] ?? 'Worship',
-          'subtitle': 'Suggested under "${data['category'] ?? 'Worship'}"',
-          'lyrics': data['lyrics'] ?? '',
-          'chords': data['chords'] ?? '',
-          'submittedBy': data['submittedBy'] ?? email,
-          'timestamp': date,
-          'status': (data['status'] ?? 'pending').toString().toLowerCase(),
-        });
-      }
-
-      // C. Fetch Center Updates
-      final updateSnap = await _firestore
-          .collection('center_updates')
-          .where('submittedBy', isEqualTo: email)
-          .get();
-
-      for (var doc in updateSnap.docs) {
-        final data = doc.data();
-        final timestamp = data['timestamp'] as Timestamp?;
-        final date = timestamp?.toDate() ?? DateTime.now();
-        if (date.year != currentYear) continue; // Only current year
-
-        final updateType = data['updateType'] ?? 'Info update';
-        final payload = data['payload'] as Map<String, dynamic>? ?? {};
-
-        String details = '';
-        if (updateType == 'Contact Person') {
-          details =
-              'Contact Person: ${payload['contactPerson'] ?? payload['contactName'] ?? 'N/A'}\nContact Number: ${payload['contactNumber'] ?? 'N/A'}';
-        } else if (updateType == 'Facebook Page') {
-          details =
-              'Facebook Page: ${payload['facebookPage'] ?? payload['centerpage'] ?? 'N/A'}';
-        } else if (updateType == 'Center History') {
-          details = 'History: ${payload['historyText'] ?? 'N/A'}';
-        } else if (updateType == 'New Center Suggestion') {
-          details =
-              'Contact: ${payload['contactPerson'] ?? 'N/A'}\nPhone: ${payload['contactNumber'] ?? 'N/A'}\nFacebook: ${payload['facebookPage'] ?? 'N/A'}';
-        } else {
-          details =
-              'Coordinates: ${payload['latLng'] ?? payload['latitude'] ?? 'N/A'}\nMaps URL: ${payload['mapsLink'] ?? payload['mapsUrl'] ?? 'N/A'}';
-        }
-
-        items.add({
-          'id': doc.id,
-          'type': 'Center Update',
-          'title': data['centerName'] ?? 'Center Update',
-          'subtitle': 'Suggested: $updateType',
-          'details': details,
-          'timestamp': date,
-          'status': data['status'] ?? 'pending',
-        });
-      }
-
-      // Sort chronological descending
-      items.sort((a, b) {
-        final DateTime tA = a['timestamp'] as DateTime;
-        final DateTime tB = b['timestamp'] as DateTime;
-        return tB.compareTo(tA);
-      });
-
-      return items;
-    } catch (e) {
-      debugPrint('Error loading user contributions: $e');
-      return [];
-    }
-  }
-
-  // 13. Delete Community Post
+  // 12. Delete Community Post
   Future<void> deleteCommunityPost(String postId) async {
     await _firestore.collection('community_posts').doc(postId).delete();
   }
 
-  // 14. Delete Song Submission
-  Future<void> deleteSongSubmission(String songId) async {
-    await _firestore.collection('song_submissions').doc(songId).delete();
-  }
-
-  // 15. Delete Center Update
-  Future<void> deleteCenterUpdate(String updateId) async {
-    await _firestore.collection('center_updates').doc(updateId).delete();
-  }
-
-  // 16. Get Center Members by Name & Address
+  // 13. Get Center Members by Name & Address
   Future<List<Map<String, dynamic>>> getCenterMembers(
     String centerName,
     String centerAddress,
@@ -559,75 +380,6 @@ class FirestoreService {
       return items;
     } catch (e) {
       debugPrint('Error getting user feedbacks: $e');
-      return [];
-    }
-  }
-
-  // 15. Submit Reward Redemption Request
-  Future<void> submitRedemptionRequest({
-    required String userEmail,
-    required String userNickname,
-    required int coins,
-    required int amount,
-    required String bankMethod,
-    required String accountNumber,
-    required String accountName,
-    String otherBankName = '',
-  }) async {
-    await _firestore.collection('reward_redemptions').add({
-      'userEmail': userEmail.trim().toLowerCase(),
-      'userNickname': userNickname.trim(),
-      'coins': coins,
-      'points': coins, // backwards compatibility
-      'amount': amount,
-      'bankMethod': bankMethod.trim(),
-      'otherBankName': otherBankName.trim(),
-      'rewardType': 'e_credit',
-      'accountNumber': accountNumber.trim(),
-      'accountName': accountName.trim(),
-      'status': 'pending',
-      'timestamp': FieldValue.serverTimestamp(),
-      'adminNote': '',
-    });
-  }
-
-  // 15b. Get User Redemptions Stream
-  Stream<QuerySnapshot> getUserRedemptionsStream(String email) {
-    if (email.isEmpty) {
-      return const Stream.empty();
-    }
-    return _firestore
-        .collection('reward_redemptions')
-        .where('userEmail', isEqualTo: email.trim().toLowerCase())
-        .snapshots();
-  }
-
-  // 15c. Get User Redemptions Future
-  Future<List<Map<String, dynamic>>> getUserRedemptions(String email) async {
-    if (email.isEmpty) return [];
-    try {
-      final snapshot = await _firestore
-          .collection('reward_redemptions')
-          .where('userEmail', isEqualTo: email.trim().toLowerCase())
-          .get();
-      final items = snapshot.docs.map((doc) {
-        final data = doc.data();
-        data['id'] = doc.id;
-        return data;
-      }).toList();
-
-      items.sort((a, b) {
-        final tA = (a['timestamp'] as Timestamp?)?.toDate();
-        final tB = (b['timestamp'] as Timestamp?)?.toDate();
-        if (tA == null && tB == null) return 0;
-        if (tA == null) return 1;
-        if (tB == null) return -1;
-        return tB.compareTo(tA);
-      });
-
-      return items;
-    } catch (e) {
-      debugPrint('Error getting user redemptions: $e');
       return [];
     }
   }

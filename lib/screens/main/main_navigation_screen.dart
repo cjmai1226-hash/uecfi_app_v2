@@ -4,7 +4,6 @@ import 'home_screen.dart';
 import '../features/prayers_screen.dart';
 import '../features/songs_screen.dart';
 import '../features/centers_screen.dart';
-import '../features/rewards_screen.dart';
 import '../features/menu_screen.dart';
 import '../features/search_screen.dart';
 import '../forms/create_post_screen.dart';
@@ -187,24 +186,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 MaterialPageRoute(
                   builder: (context) =>
                       SearchScreen(initialCategory: initialCategory),
-                ),
-              );
-            },
-          ),
-
-          // Rewards Store Icon Button (placed at the end)
-          IconButton(
-            icon: AppIcon(
-              icon: HugeIcons.strokeRoundedStore02,
-              size: 22,
-              color:
-                  theme.appBarTheme.iconTheme?.color ?? theme.iconTheme.color,
-            ),
-            tooltip: 'Dev Coins & Rewards',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const RewardsScreen(showAppBar: true),
                 ),
               );
             },
